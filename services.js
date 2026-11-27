@@ -190,18 +190,79 @@ function createSupabaseViewerAdapter(client,validate){
 module.exports={createSupabaseViewerAdapter};
 
 },
+"./supabase-image-adapter.cjs":function(module,exports,require){
+'use strict';
+// Private state images in Storage (supabase-plan/17). app_state keeps only "sb:<uuid>.jpg".
+// Admin: upload/download through Storage; the bucket's RLS (10 + 17) re-checks is_site_admin on the server.
+// Viewer: no Auth account, so reads go through the viewer-image Edge Function, which re-checks the code session.
+// Never creates public or signed links.
+const REF=/^sb:([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.jpg$/;
+const SESSION=/^[0-9a-f]{64}$/;
+const MAX_BYTES=2097152;
+const isBuffer=value=>Object.prototype.toString.call(value)==='[object ArrayBuffer]';
+function failure(message,code){const error=Error(message);error.code=code||'STORAGE';return error;}
+function pathOf(ref){
+  const match=REF.exec(String(ref||''));
+  if(!match)throw failure('IMAGE_REF_INVALID','INVALID');
+  return 'state-images/'+match[1]+'.jpg';
+}
+function jpeg(bytes){
+  if(!isBuffer(bytes) || bytes.byteLength<4 || bytes.byteLength>MAX_BYTES)throw failure('IMAGE_SIZE_INVALID','INVALID');
+  const head=new Uint8Array(bytes,0,3);
+  if(head[0]!==0xff || head[1]!==0xd8 || head[2]!==0xff)throw failure('IMAGE_TYPE_INVALID','INVALID');
+  return bytes;
+}
+async function bytesOf(data){
+  if(isBuffer(data))return data;
+  if(data && typeof data.arrayBuffer==='function')return data.arrayBuffer();
+  throw failure('IMAGE_READ_FAILED');
+}
+function createSupabaseImageAdapter(client,newId=()=>globalThis.crypto.randomUUID()){
+  if(!client || !client.storage || typeof client.storage.from!=='function' || !client.functions)throw Error('IMAGE_ADAPTER_REQUIRED');
+  const bucket=()=>client.storage.from('safety-private');
+  return {
+    MAX_BYTES,
+    isRef(value){return REF.test(String(value||''));},
+    // Returns the reference to store in app_state. upsert:false: an existing file is never replaced.
+    async upload(bytes){
+      jpeg(bytes);
+      const ref='sb:'+String(newId()).toLowerCase()+'.jpg';
+      const result=await bucket().upload(pathOf(ref),bytes,{contentType:'image/jpeg',upsert:false,cacheControl:'0'});
+      if(result.error)throw failure('IMAGE_UPLOAD_FAILED',/403|unauthor|row-level/i.test(String(result.error.message||result.error.statusCode||''))?'FORBIDDEN':'STORAGE');
+      return ref;
+    },
+    async load(ref){
+      const result=await bucket().download(pathOf(ref));
+      if(result.error || !result.data)throw failure('IMAGE_READ_FAILED');
+      return jpeg(await bytesOf(result.data));
+    },
+    async loadViewer(session,ref){
+      pathOf(ref);
+      if(!SESSION.test(String(session||'')))throw failure('VIEWER_SESSION_DENIED','FORBIDDEN');
+      const result=await client.functions.invoke('viewer-image',{body:{session,ref}});
+      if(result.error || !result.data)throw failure('IMAGE_READ_FAILED');
+      return jpeg(await bytesOf(result.data));
+    }
+  };
+}
+module.exports={createSupabaseImageAdapter};
+
+},
 "./supabase-services.cjs":function(module,exports,require){
 'use strict';
 const {createSupabaseAuthAdapter}=require('./supabase-auth-adapter.cjs');
 const {createSupabaseStateAdapter}=require('./supabase-state-adapter.cjs');
 const {createSupabasePublicAdapter}=require('./supabase-public-adapter.cjs');
 const {createSupabaseViewerAdapter}=require('./supabase-viewer-adapter.cjs');
+const {createSupabaseImageAdapter}=require('./supabase-image-adapter.cjs');
 // Build/bundle for an approved environment later. No initialization in offline index.html.
 function createSupabaseServices(client,validation){
   const auth=createSupabaseAuthAdapter(client);
   return {auth,state:createSupabaseStateAdapter(client,auth,validation.state),
     public:createSupabasePublicAdapter(client,validation.publicText),
-    viewer:createSupabaseViewerAdapter(client,validation.state)};
+    viewer:createSupabaseViewerAdapter(client,validation.state),
+    // Private Storage images (17); absent on a client without Storage, then images stay embedded.
+    images:client.storage && client.functions?createSupabaseImageAdapter(client):null};
 }
 module.exports={createSupabaseServices};
 

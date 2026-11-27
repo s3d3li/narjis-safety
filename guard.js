@@ -19,11 +19,19 @@
     '/rest/v1/rpc/viewer_lock_status':['POST'],
     '/rest/v1/rpc/unlock_viewer_codes':['POST']
   };
+  // Private state images (17): one file path per upload/download, and the viewer image function.
+  var patterns=[[/^\/storage\/v1\/object\/safety-private\/state-images\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/,['GET','POST']],
+    [/^\/functions\/v1\/viewer-image$/,['POST']]];
+  function allowed(path,method,search){
+    if(routes[path])return routes[path].indexOf(method)>=0;
+    // Image routes take no query string at all.
+    return !search && patterns.some(function(p){return p[0].test(path)&&p[1].indexOf(method)>=0;});
+  }
   function blocked(){throw Error('PRODUCTION_TRANSPORT_DENIED');}
   Object.defineProperty(window,'fetch',{configurable:false,writable:false,value:function(input,init){
     var url=new URL(typeof input==='string'||input instanceof URL?input:input.url,window.location.href);
     var method=(init&&init.method||input.method||'GET').toUpperCase();
-    if(url.origin!==ORIGIN || url.username || url.password || !routes[url.pathname] || routes[url.pathname].indexOf(method)<0)blocked();
+    if(url.origin!==ORIGIN || url.username || url.password || !allowed(url.pathname,method,url.search))blocked();
     return transport(input,Object.assign({},init,{redirect:'error',credentials:'omit'}));
   }});
   ['XMLHttpRequest','WebSocket','EventSource','Worker','SharedWorker'].forEach(function(name){

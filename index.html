@@ -610,6 +610,7 @@ function privateView(){ return adminMode || viewerMode; }
 function connectServices(services){
   if(stateLoaded || !services || !services.auth || !services.state || !services.public) throw new Error("يلزم تهيئة المحولات قبل بدء المنصة");
   authGateway=services.auth;repository=services.state;publicGateway=services.public;viewerGateway=services.viewer||null;
+  imageGateway=services.images||null;
 }
 function publicTextAllowed(text){
   return typeof text==="string" && text.length<=20000 && !/(?:-----BEGIN|\beyJ[A-Za-z0-9_-]+\.|sb_(?:secret|publishable)_|postgres(?:ql)?:\/\/|(?:password|passwd|secret|token|api[_ -]?key)\s*[:=]|[^\s@]+@[^\s@]+\.[^\s@]+|\d[\d ()+-]{8,}\d)/i.test(text);
@@ -637,7 +638,7 @@ async function publishSection(id,text,approved){
   publishedSections=next;
 }
 function revokeAdmin(){
-  authGeneration++;authorization=null;adminMode=false;viewerMode=false;clearTimeout(saveTimer);clearTimeout(viewerTimer);
+  authGeneration++;authorization=null;adminMode=false;viewerMode=false;clearTimeout(saveTimer);clearTimeout(viewerTimer);clearImageCache();
   if(viewerSession) clearViewerSession();
   saveAgain=false;saveConflict=false;editVersion++;
   state=defaultState();document.getElementById("modalRoot").innerHTML="";
@@ -744,10 +745,12 @@ function checkKeys(value,allowed){
 function requireEditor(){
   if(!adminMode || !authorization || authorization.approved!==true) throw new Error("هذه العملية للمشرف المعتمد فقط");
 }
+// A new image lives in private Storage; the saved data keeps only this reference (server migration 17).
+var IMAGE_REF=/^sb:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/;
 function validateValue(field, value){
   if(field.type === "images"){
     if(!Array.isArray(value) || value.length>8 || value.some(function(src){
-      return typeof src!=="string" || src.length>2000000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(src);
+      return typeof src!=="string" || src.length>2000000 || !(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(src) || IMAGE_REF.test(src));
     })) throw new Error("الصور: حتى 8 صور محلية بصيغة PNG أو JPEG أو WebP");
     return;
   }
@@ -764,7 +767,7 @@ function validateValue(field, value){
 }
 function validateState(snapshot){
   if(!snapshot || !snapshot.meta || !snapshot.sections || Object.keys(snapshot.sections).length!==SECTIONS.length) throw new Error("ملف البيانات غير صالح");
-  if(JSON.stringify(snapshot).length>4000000) throw new Error("حجم البيانات يتجاوز 4 ميجابايت");
+  if(JSON.stringify(snapshot).length>10000000) throw new Error("حجم البيانات يتجاوز 10 ميجابايت");
   checkKeys(snapshot,["meta","sections"]);
   checkKeys(snapshot.meta,["schoolName","updatedAt"]);
   validateValue({type:"text",key:"schoolName",label:"اسم المدرسة"},snapshot.meta.schoolName);
@@ -1021,29 +1024,100 @@ function showToast(msg, danger){
 }
 
 /* ============ IMAGE COMPRESSION ============ */
+// Any photo the browser can open (camera JPEG, PNG, WebP; iPhone HEIC arrives as JPEG) up to 20 MB.
+// The result is always one JPEG of at most 1.4 MB: it fits the 2 MB Storage limit and an embedded copy fits 2,000,000.
+var IMAGE_INPUT_MAX=20*1024*1024,IMAGE_OUTPUT_MAX=1400000;
 function compressImage(file){
   return new Promise(function(resolve,reject){
-    if(!file || !/^image\/(png|jpeg|webp)$/.test(file.type) || file.size>5*1024*1024){ reject(new Error("صورة PNG/JPEG/WebP حتى 5 ميجابايت فقط")); return; }
+    if(!file || (file.type && !/^image\//.test(file.type))){ reject(new Error("الملف ليس صورة")); return; }
+    if(file.size>IMAGE_INPUT_MAX){ reject(new Error("الصورة أكبر من 20 ميجابايت")); return; }
+    var url = URL.createObjectURL(file);
     var img = new Image();
-    var reader = new FileReader();
-    reader.onload = function(e){
-      img.onload = function(){
-        var maxDim = 1280;
-        var w = img.width, h = img.height;
+    img.onload = function(){
+      URL.revokeObjectURL(url);
+      var steps=[[1600,0.8],[1280,0.7],[1024,0.6],[800,0.5]];
+      (function attempt(i){
+        var maxDim=steps[i][0], w=img.naturalWidth, h=img.naturalHeight;
+        if(!w || !h){ reject(new Error("تعذر قراءة الصورة")); return; }
         if(w > h && w > maxDim){ h = Math.round(h*maxDim/w); w = maxDim; }
         else if(h >= w && h > maxDim){ w = Math.round(w*maxDim/h); h = maxDim; }
         var canvas = document.createElement("canvas");
         canvas.width = w; canvas.height = h;
         var ctx = canvas.getContext("2d");
+        ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
         ctx.drawImage(img,0,0,w,h);
-        resolve(canvas.toDataURL("image/jpeg",0.68));
-      };
-      img.onerror = reject;
-      img.src = e.target.result;
+        canvas.toBlob(function(blob){
+          if(blob && blob.size<=IMAGE_OUTPUT_MAX) resolve(blob);
+          else if(blob && i+1<steps.length) attempt(i+1);
+          else reject(new Error("تعذر ضغط الصورة"));
+        },"image/jpeg",steps[i][1]);
+      })(0);
     };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("تعذر فتح الصورة؛ جرّبي صيغة JPG أو PNG")); };
+    img.src = url;
   });
+}
+function blobToDataUrl(blob){
+  return new Promise(function(resolve,reject){
+    var reader=new FileReader();
+    reader.onload=function(){resolve(reader.result);};
+    reader.onerror=function(){reject(new Error("تعذر قراءة الصورة"));};
+    reader.readAsDataURL(blob);
+  });
+}
+// With the server (17): upload to private Storage and keep the reference. Offline copy: embed as before.
+function prepareImage(file){
+  return compressImage(file).then(function(blob){
+    if(!imageGateway) return blobToDataUrl(blob);
+    if(!adminMode || viewerMode) throw new Error("هذه العملية للمشرف المعتمد فقط");
+    var generation=authGeneration;
+    return blob.arrayBuffer().then(function(bytes){return imageGateway.upload(bytes);}).then(function(ref){
+      if(generation===authGeneration) imageUrls[ref]=URL.createObjectURL(blob);
+      return ref;
+    },function(){throw new Error("تعذر رفع الصورة؛ تحققي من الاتصال وأعيدي المحاولة");});
+  });
+}
+
+/* ============ PRIVATE IMAGE DISPLAY ============ */
+// Storage images load through the signed-in session (admin) or the viewer code session; never by a public link.
+var imageGateway=null,imageUrls={},imagePending={},imageHydrateTimer=null;
+var IMAGE_PLACEHOLDER="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+function imgAttr(src){
+  if(IMAGE_REF.test(src)){
+    if(imageUrls[src]) return 'src="'+imageUrls[src]+'"';
+    if(!imageHydrateTimer) imageHydrateTimer=setTimeout(hydrateImages,0);
+    return 'src="'+IMAGE_PLACEHOLDER+'" data-img-ref="'+src+'" alt="جارٍ تحميل الصورة"';
+  }
+  return 'src="'+src+'"';
+}
+function loadImageUrl(ref){
+  if(imageUrls[ref]) return Promise.resolve(imageUrls[ref]);
+  if(imagePending[ref]) return imagePending[ref];
+  var generation=authGeneration;
+  var pending=Promise.resolve().then(function(){
+    if(!imageGateway) throw new Error("IMAGE_GATEWAY_REQUIRED");
+    return viewerMode ? imageGateway.loadViewer(viewerSession,ref) : imageGateway.load(ref);
+  }).then(function(bytes){
+    if(generation!==authGeneration) throw new Error("STALE_SESSION");
+    imageUrls[ref]=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
+    return imageUrls[ref];
+  });
+  imagePending[ref]=pending;
+  pending.then(function(){delete imagePending[ref];},function(){delete imagePending[ref];});
+  return pending;
+}
+function hydrateImages(){
+  imageHydrateTimer=null;
+  document.querySelectorAll("img[data-img-ref]").forEach(function(img){
+    var ref=img.getAttribute("data-img-ref");
+    img.removeAttribute("data-img-ref");
+    loadImageUrl(ref).then(function(url){img.src=url;img.removeAttribute("alt");},
+      function(){img.alt="تعذر تحميل الصورة";});
+  });
+}
+function clearImageCache(){
+  Object.keys(imageUrls).forEach(function(ref){URL.revokeObjectURL(imageUrls[ref]);});
+  imageUrls={};imagePending={};
 }
 
 /* ============ RENDER: SHELL ============ */
@@ -1228,7 +1302,7 @@ function renderImagesBlock(images, editable, ctx){
   var html = '<div style="margin-top:12px;">';
   if(images.length){
     html += '<div class="rc-images">'+images.map(function(src,i){
-      return '<div class="thumb"><img src="'+src+'" data-view-img="'+i+'">'+(editable?'<button class="rm" data-rm-img="'+i+'">×</button>':'')+'</div>';
+      return '<div class="thumb"><img '+imgAttr(src)+' data-view-img="'+i+'">'+(editable?'<button class="rm" data-rm-img="'+i+'">×</button>':'')+'</div>';
     }).join("")+'</div>';
   }
   if(editable){
@@ -1268,7 +1342,7 @@ function renderRecordsTable(cfg, rows){
         var imgs = r[f.key] || [];
         if(imgs.length){
           html += '<td><div class="rt-images">'+imgs.map(function(src,i){
-            return '<img src="'+src+'" data-view-img="'+i+'">';
+            return '<img '+imgAttr(src)+' data-view-img="'+i+'">';
           }).join("")+'</div></td>';
         }else{
           html += '<td><span class="field-view empty" style="padding:0;background:none;border:none;">—</span></td>';
@@ -1309,7 +1383,7 @@ function renderRecordsCards(cfg, rows){
     var imgField = cfg.fields.filter(function(f){return f.type==="images";})[0];
     if(imgField && r[imgField.key] && r[imgField.key].length){
       html += '<div class="rc-images">'+r[imgField.key].map(function(src,i){
-        return '<img src="'+src+'" data-view-img="'+i+'" data-view-row="'+r.id+'">';
+        return '<img '+imgAttr(src)+' data-view-img="'+i+'" data-view-row="'+r.id+'">';
       }).join("")+'</div>';
     }
     if(adminMode){
@@ -1455,7 +1529,7 @@ function bindImageUpload(scope, onOne){
   input.addEventListener("change", function(){
     if(!adminMode) return;
     var files = Array.prototype.slice.call(input.files);
-    Promise.all(files.slice(0,8).map(function(f){ return compressImage(f).catch(function(err){showToast(err.message,true);return null;}); })).then(function(list){
+    Promise.all(files.slice(0,8).map(function(f){ return prepareImage(f).catch(function(err){showToast(err.message,true);return null;}); })).then(function(list){
       list.filter(Boolean).forEach(onOne);
     });
     input.value = "";
@@ -1503,7 +1577,7 @@ function openRecordModal(cfg, existing){
     input.addEventListener("change", function(){
       var files = Array.prototype.slice.call(input.files);
       if(draft[key].length + files.length > 8){ showToast("الحد الأقصى 8 صور لكل سجل", true); }
-      Promise.all(files.slice(0,8-draft[key].length).map(function(f){return compressImage(f).catch(function(err){showToast(err.message,true);return null;});})).then(function(list){
+      Promise.all(files.slice(0,8-draft[key].length).map(function(f){return prepareImage(f).catch(function(err){showToast(err.message,true);return null;});})).then(function(list){
         list.filter(Boolean).forEach(function(src){ draft[key].push(src); });
         renderThumbs(root, key, draft[key]);
       });
@@ -1526,7 +1600,7 @@ function renderThumbs(root, key, list){
   var el = scopeEl[0];
   if(!el) return;
   el.innerHTML = list.map(function(src,i){
-    return '<div class="thumb"><img src="'+src+'"><button class="rm" data-rm-thumb="'+i+'">×</button></div>';
+    return '<div class="thumb"><img '+imgAttr(src)+'><button class="rm" data-rm-thumb="'+i+'">×</button></div>';
   }).join("");
   el.querySelectorAll("[data-rm-thumb]").forEach(function(btn){
     btn.addEventListener("click", function(){
@@ -1540,7 +1614,7 @@ function renderThumbs(root, key, list){
 /* ============ LIGHTBOX / CONFIRM / PASSWORD ============ */
 function openLightbox(src){
   var root = document.getElementById("modalRoot");
-  root.innerHTML = '<div class="lightbox" data-close-overlay><img src="'+src+'"></div>';
+  root.innerHTML = '<div class="lightbox" data-close-overlay><img '+imgAttr(src)+'></div>';
   root.querySelector(".lightbox").addEventListener("click", function(){ root.innerHTML = ""; });
 }
 
