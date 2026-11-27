@@ -991,6 +991,8 @@ async function performSave(){
     requireEditor();
     if(saveConflict) throw Object.assign(new Error("تعارض حفظ؛ راجعي المسودة ثم حمّلي أحدث نسخة"),{code:"CONFLICT"});
     if(storageRecoveryRequired) throw new Error("تعذر الاسترجاع السابق؛ يلزم مسح المحلي بتأكيد قبل الحفظ");
+    await moveEmbeddedImages(generation);
+    if(generation!==authGeneration || !adminMode) return false;
     var next=cloneData(state);next.meta.updatedAt=new Date().toISOString();
     await repository.save(next);
     if(generation!==authGeneration || !adminMode) return false;
@@ -1076,6 +1078,42 @@ function prepareImage(file){
       return ref;
     },function(){throw new Error("تعذر رفع الصورة؛ تحققي من الاتصال وأعيدي المحاولة");});
   });
+}
+
+// Old embedded JPEG images make every save resend the whole multi-megabyte state, which can exceed the server's
+// statement time limit. Before a server save, move each embedded JPEG unchanged (same bytes, no re-compression) to
+// private Storage and keep its reference. A failed upload keeps that image embedded; nothing is ever dropped.
+var EMBEDDED_JPEG=/^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/;
+function embeddedJpegs(value,found){
+  if(typeof value==="string"){ if(EMBEDDED_JPEG.test(value)) found[value]=true; }
+  else if(Array.isArray(value)) value.forEach(function(v){embeddedJpegs(v,found);});
+  else if(value && typeof value==="object") Object.keys(value).forEach(function(k){embeddedJpegs(value[k],found);});
+  return found;
+}
+function replaceImages(value,moved){
+  if(Array.isArray(value)){
+    for(var i=0;i<value.length;i++){
+      if(typeof value[i]==="string" && moved[value[i]]) value[i]=moved[value[i]];
+      else replaceImages(value[i],moved);
+    }
+  } else if(value && typeof value==="object") Object.keys(value).forEach(function(k){replaceImages(value[k],moved);});
+}
+async function moveEmbeddedImages(generation){
+  if(!imageGateway || !repository || repository.kind!=="remote" || !adminMode || viewerMode) return 0;
+  var moved={},count=0,sources=Object.keys(embeddedJpegs(state,{}));
+  if(sources.length) setSaveStatus("pending","جارٍ نقل الصور القديمة إلى التخزين الخاص…");
+  for(var src of sources){
+    var binary=atob(EMBEDDED_JPEG.exec(src)[1]),bytes=new Uint8Array(binary.length);
+    for(var j=0;j<binary.length;j++) bytes[j]=binary.charCodeAt(j);
+    try{
+      var ref=await imageGateway.upload(bytes.buffer);
+    }catch(err){ break; }
+    if(generation!==authGeneration) return 0;
+    imageUrls[ref]=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
+    moved[src]=ref;count++;
+  }
+  if(count) replaceImages(state,moved);
+  return count;
 }
 
 /* ============ PRIVATE IMAGE DISPLAY ============ */
