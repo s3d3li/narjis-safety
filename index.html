@@ -305,7 +305,63 @@ table.rt td.actions{white-space:nowrap; width:1%;}
 .toast.danger{background:var(--red-600);}
 @keyframes toastin{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
 
+/* Introduction: unnumbered entry before the 19 sections, letterhead-style page. */
+.intro-launch{display:flex; align-items:center; gap:14px; width:100%; text-align:right; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-inline-start:5px solid var(--amber-500); border-radius:var(--radius); box-shadow:var(--shadow); padding:14px 16px; margin-bottom:24px; cursor:pointer; font-family:inherit; transition:border-color .15s ease, transform .1s ease;}
+.intro-launch:hover{border-color:var(--teal-500); border-inline-start-color:var(--amber-500);}
+.intro-launch:active{transform:scale(.99);}
+.intro-launch .il-icon{width:50px; height:50px; border-radius:50%; background:var(--teal-100); display:flex; align-items:center; justify-content:center; font-size:25px; flex:none;}
+.intro-launch .il-title{display:block; font-family:var(--font-head); font-weight:800; font-size:16.5px; color:var(--teal-900);}
+.intro-launch .il-sub{display:block; font-size:12.5px; color:var(--ink-soft); margin-top:3px; line-height:1.5;}
+.intro-launch .il-go{margin-inline-start:auto; color:var(--teal-700); font-size:22px; font-weight:800;}
+.intro-page{max-width:880px; margin:0 auto; background:var(--surface); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); overflow:hidden;}
+.intro-head{display:grid; grid-template-columns:1fr auto 1fr; grid-template-areas:"moe org vision"; align-items:center; gap:14px; padding:18px 24px; background:#fff; color:#0A2550; border-bottom:4px solid #2FA2E6;}
+.intro-logo{display:flex; align-items:center; min-width:0;}
+.intro-logo img{display:block; width:auto; height:auto; max-height:70px; max-width:150px; object-fit:contain;}
+.intro-logo.is-moe{grid-area:moe; justify-content:flex-start;}
+.intro-logo.is-vision{grid-area:vision; justify-content:flex-end;}
+.intro-org{grid-area:org; text-align:center; font-family:var(--font-head); font-size:14px; font-weight:700; line-height:1.85;}
+.intro-org .io-school{margin-top:2px; padding-top:4px; border-top:1px solid #DCE5F2; color:#04549E; font-weight:800; font-size:15px;}
+.intro-hero{display:flex; justify-content:center; padding:22px 20px 6px;}
+.intro-school-logo{width:170px; height:112px; border-radius:18px; background:#fff; border:1px solid var(--line); box-shadow:var(--shadow); padding:10px; display:flex; align-items:center; justify-content:center;}
+.intro-school-logo img{width:100%; height:100%; object-fit:contain;}
+.intro-body{padding:10px 26px 24px;}
+.intro-block{margin-top:20px;}
+.intro-block h2{font-size:19px; font-weight:800; color:var(--teal-900); display:flex; align-items:center; gap:10px; margin:0 0 12px;}
+.intro-block h2::before{content:""; width:6px; height:24px; border-radius:3px; background:var(--amber-500); flex:none;}
+.intro-block p{margin:0; font-size:15.5px; line-height:2.05; color:var(--ink); text-align:justify;}
+.intro-goal{background:var(--teal-100); border:1px solid var(--line); border-inline-start:5px solid var(--teal-700); border-radius:14px; padding:16px 18px;}
+.intro-goal p{font-weight:600;}
+.intro-goals{list-style:none; margin:0; padding:0; display:grid; gap:10px;}
+.intro-goals li{display:flex; align-items:flex-start; gap:12px; background:var(--surface-2); border:1px solid var(--line-soft); border-radius:12px; padding:11px 14px; font-size:15px; line-height:1.85;}
+.intro-goals .ig-n{flex:none; width:30px; height:30px; border-radius:50%; background:var(--teal-700); color:#fff; display:flex; align-items:center; justify-content:center; font-family:var(--font-head); font-weight:800; font-size:14px; margin-top:1px;}
+.intro-foot{display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:18px 26px 20px; background:var(--surface-2); border-top:1px solid var(--line);}
+.intro-foot .if-person{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; text-align:center;}
+.intro-foot .if-role{display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:4px;}
+.intro-foot .if-name{display:block; font-family:var(--font-head); font-weight:800; font-size:15.5px; color:var(--teal-900);}
+.intro-foot .if-school{grid-column:1 / -1; text-align:center; font-family:var(--font-head); font-weight:800; color:var(--teal-700); font-size:14.5px; padding-top:4px;}
+/* Section 7: one picture per group, tied to the group's fixed key. */
+.group-photo{display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 14px; border-top:1px solid var(--line-soft); background:var(--surface-2);}
+.group-photo .gp-label{font-family:var(--font-head); font-weight:700; font-size:13px; color:var(--teal-900); flex:1 1 160px;}
+.gp-frame{width:170px; height:118px; padding:0; border-radius:11px; overflow:hidden; border:1px solid var(--line); background:var(--surface); cursor:zoom-in; flex:none;}
+.gp-frame img{display:block; width:100%; height:100%; object-fit:cover;}
+.gp-empty{font-size:12.5px; color:var(--ink-faint);}
+.gp-actions{display:flex; gap:8px; flex-wrap:wrap;}
+.gp-actions label.btn{cursor:pointer;}
+.gp-actions input[type=file]{display:none;}
+
 .mobile-toggle{display:none;}
+@media (max-width:640px){
+  .intro-head{grid-template-columns:1fr 1fr; grid-template-areas:"moe vision" "org org"; padding:14px 14px 12px; row-gap:10px;}
+  .intro-logo img{max-height:54px; max-width:120px;}
+  .intro-org{font-size:13px; line-height:1.75;}
+  .intro-school-logo{width:140px; height:92px;}
+  .intro-body{padding:6px 16px 20px;}
+  .intro-block h2{font-size:17.5px;}
+  .intro-block p{font-size:15px; line-height:1.95; text-align:start;}
+  .intro-goals li{font-size:14.5px; padding:10px 12px;}
+  .intro-foot{grid-template-columns:1fr; padding:14px 16px 16px;}
+  .gp-frame{width:100%; height:auto; aspect-ratio:4 / 3;}
+}
 @media (max-width:900px){
   .sidebar{position:fixed; inset:106px 0 0 0; z-index:39; background:var(--paper); width:100%; max-height:none; transform:translateX(105%); transition:transform .2s ease; padding:14px;}
   .sidebar.open{transform:translateX(0);}
@@ -325,7 +381,8 @@ table.rt td.actions{white-space:nowrap; width:1%;}
   .btn span.lbl-txt{display:none;}
 }
 @media print{
-  .topbar,.sidebar,.section-actions,.mobile-toggle,.rec-card .rc-actions,.rt td.actions,.rt th:last-child{display:none !important;}
+  .topbar,.sidebar,.section-actions,.mobile-toggle,.rec-card .rc-actions,.rt td.actions,.rt th:last-child,.gp-actions{display:none !important;}
+  .intro-page{box-shadow:none; border:none;}
   .main{padding:0;}
   body{background:#fff;}
 }
@@ -425,6 +482,26 @@ var TEAMS7 = [
   {key:"firstaid", name:"مجموعة الإسعاف", roles:["رئيس/ة الفريق","نائب/ة الفريق","عضو/ة","عضو/ة","عضو/ة","عضو/ة","عضو/ة"]},
   {key:"firefighting", name:"مجموعة الإطفاء", roles:["رئيس/ة الفريق","نائب/ة الفريق","عضو/ة","عضو/ة","عضو/ة"]}
 ];
+
+/* ============ INTRODUCTION (fixed text; not part of the saved data) ============ */
+// The production build sets the school's public name here. Names of people come from the protected state only.
+var INTRO_SCHOOL = "ابتدائية النرجس الثانية";
+// Official logos as data URIs (the page's CSP allows images from data: only). An empty value hides that slot.
+var LOGO_MOE = "";
+var LOGO_VISION = "";
+var INTRO_HEADER = ["المملكة العربية السعودية", "وزارة التعليم", "الإدارة العامة للتعليم بمنطقة الرياض"];
+var INTRO_TEXT = "من منطلق الارتقاء بالخدمات المقدمة لإيجاد بيئة آمنة ومحفزة للتعليم، وفق مواصفات ذات جودة عالية، سعت إدارة الأمن والسلامة المدرسية إلى إعداد تخطيط لأعمال منسق الأمن والسلامة المدرسية؛ لتحقيق الأهداف المنشودة، ومساندته في القيام بدوره الفاعل في المجتمع المدرسي، والوقوف على فرص التحسين من خلال احتساب مؤشر التحقق.";
+var INTRO_GOAL = "رفع مستوى أداء منسق الأمن والسلامة المدرسية وزيادة فاعليته؛ لإيجاد بيئة عمل آمنة ومجتمع مدرسي واعٍ بالأمن والسلامة.";
+var INTRO_OBJECTIVES = [
+  "نشر الوعي بأهمية الأمن والسلامة، والسعي لجعلهما سلوك حياة.",
+  "تفعيل الكشف الدوري على المبنى وأدوات السلامة.",
+  "حصر فرص التحسين والعمل على تطويرها.",
+  "تفعيل دور لجنة الأمن والسلامة المدرسية.",
+  "تنفيذ خطط الإخلاء بجدية وبشكل دوري.",
+  "تقليل فرص وقوع الحوادث والخسائر البشرية والمادية.",
+  "تطبيق الأدلة والتعاميم والتوجيهات الواردة من الإدارة."
+];
+var INTRO_ID = -1; // Navigation id of the introduction: outside 1..19, so section numbering is unchanged.
 
 var SECTIONS = [
 {id:1, group:"بيانات أساسية", icon:"🪪", title:"السيرة الذاتية لمنسق/ة الأمن والسلامة", kind:"profile", fields:[
@@ -776,7 +853,7 @@ function validateState(snapshot){
   SECTIONS.forEach(function(cfg){
     var data=snapshot.sections[cfg.id];
     if(!data) throw new Error("قسم مفقود");
-    var allowed=cfg.kind==="profile"?["values"]:cfg.kind==="text"?["content","images"]:cfg.kind==="records"?["rows"]:["groups"];
+    var allowed=cfg.kind==="profile"?["values"]:cfg.kind==="text"?["content","images"]:cfg.kind==="records"?["rows"]:["groups","groupImages"];
     if(cfg.withImages) allowed.push("images");
     checkKeys(data,allowed);
     if(cfg.kind==="profile") {checkKeys(data.values,cfg.fields.map(function(f){return f.key;}));cfg.fields.forEach(function(f){validateValue(f,data.values && data.values[f.key]);});}
@@ -795,7 +872,15 @@ function validateState(snapshot){
       var members=data.groups && data.groups[team.key];
       if(!Array.isArray(members) || members.length>100) throw new Error("مجموعة غير صالحة أو تتجاوز 100 عضو");
       members.forEach(function(member){checkKeys(member,["role","name","phone"]);["role","name","phone"].forEach(function(key){validateValue({key:key,label:key,type:"text"},member[key]);});});
-    });}
+    });
+    // Optional (server migration 18): at most one picture per group, keyed by the group's fixed key.
+    if(data.groupImages!==undefined){
+      checkKeys(data.groupImages,TEAMS7.map(function(team){return team.key;}));
+      Object.keys(data.groupImages).forEach(function(key){
+        validateValue({type:"images"},data.groupImages[key]);
+        if(data.groupImages[key].length>1) throw new Error("صورة واحدة فقط لكل مجموعة");
+      });
+    }}
     if(cfg.withImages) validateValue({type:"images"},data.images);
   });
   return snapshot;
@@ -865,6 +950,21 @@ var dataActions={
     if(confirmed!==true) throw new Error("الحذف يحتاج تأكيدًا");
     if(!Number.isInteger(index) || index<0 || index>=s.sections[7].groups[key].length) throw new Error("عضو غير موجود");
     s.sections[7].groups[key].splice(index,1);
+  });},
+  // Sets or replaces a group's picture, or unlinks it (src null). The file itself stays in private Storage.
+  groupImage:function(key,src,confirmed){editData(function(s){
+    if(typeof key!=="string" || !TEAMS7.some(function(team){return team.key===key;})) throw new Error("مجموعة غير معروفة");
+    var section=s.sections[7];
+    if(src!==null){
+      if(typeof src!=="string" || !src) throw new Error("صورة غير صالحة");
+      if(!section.groupImages) section.groupImages={};
+      section.groupImages[key]=[src];
+      return;
+    }
+    if(confirmed!==true) throw new Error("إزالة الصورة تحتاج تأكيدًا");
+    if(!section.groupImages || !section.groupImages[key]) throw new Error("لا توجد صورة لهذه المجموعة");
+    delete section.groupImages[key];
+    if(!Object.keys(section.groupImages).length) delete section.groupImages;
   });},
   image:function(id,src,index,confirmed){editData(function(s){
     var list=s.sections[id].images;
@@ -1172,6 +1272,8 @@ function clearImageCache(){
 function renderSidebar(){
   var html = '<button class="side-item'+(activeId===0?" active":"")+'" data-goto="0" style="margin-bottom:8px;">'+
     '<span class="num tabnum">🏠</span><span class="lbl">الرئيسية</span></button>';
+  if(privateView()) html += '<button class="side-item'+(activeId===INTRO_ID?" active":"")+'" data-goto="'+INTRO_ID+'" style="margin-bottom:8px;">'+
+    '<span class="num" aria-hidden="true">📖</span><span class="lbl">المقدمة</span></button>';
   GROUP_ORDER.forEach(function(g){
     html += '<div class="side-group-label">'+escapeHtml(g)+'</div>';
     SECTIONS.filter(function(s){return s.group===g;}).forEach(function(s){
@@ -1204,6 +1306,7 @@ function renderTop(){
 }
 
 function render(){
+  if(activeId===INTRO_ID && !privateView()) activeId=0; // Visitors have no introduction page.
   renderSidebar();
   renderTop();
   renderMain();
@@ -1211,7 +1314,11 @@ function render(){
 
 function renderMain(){
   var main = document.getElementById("main");
-  if(activeId === 0){
+  if(activeId === INTRO_ID && privateView()){
+    main.innerHTML = renderIntro();
+    return;
+  }
+  if(activeId === 0 || activeId === INTRO_ID){
     main.innerHTML = renderHome();
     bindHomeEvents();
     return;
@@ -1254,6 +1361,10 @@ function renderHome(){
     '<div class="hh-progress-lbl">أقسام تحتوي بيانات</div></div>'+
     '</div>';
 
+  if(privateView()) html += '<button class="intro-launch" data-goto="'+INTRO_ID+'">'+
+    '<span class="il-icon" aria-hidden="true">📖</span>'+
+    '<span><span class="il-title">المقدمة</span><span class="il-sub">المقدمة والهدف العام والأهداف التفصيلية</span></span>'+
+    '<span class="il-go" aria-hidden="true">‹</span></button>';
   html += '<div class="home-group-label">📌 جميع الأقسام</div><div class="icon-launcher">';
   SECTIONS.forEach(function(s){
     var sum = sectionSummary(s);
@@ -1267,6 +1378,34 @@ function renderHome(){
   });
   html += '</div>';
   return html;
+}
+/* ============ RENDER: INTRODUCTION ============ */
+// Admin and active viewers only. The signers' names are read from the protected state (section 2), never from code.
+function renderIntro(){
+  var school = state.sections[2].values, coord = (school.coordinatorName || state.sections[1].values.name || "").trim();
+  var principal = (school.principalName || "").trim();
+  function logo(src, alt, cls){ return src ? '<div class="intro-logo '+cls+'"><img src="'+escapeHtml(src)+'" alt="'+alt+'"></div>' : ''; }
+  return '<article class="intro-page">'+
+    '<header class="intro-head">'+
+      logo(LOGO_MOE, "شعار وزارة التعليم", "is-moe")+
+      '<div class="intro-org">'+INTRO_HEADER.map(function(t){ return '<div>'+escapeHtml(t)+'</div>'; }).join("")+
+        '<div class="io-school">'+escapeHtml(INTRO_SCHOOL)+'</div></div>'+
+      logo(LOGO_VISION, "شعار رؤية المملكة 2030", "is-vision")+
+    '</header>'+
+    '<div class="intro-hero"><div class="intro-school-logo"><img src="'+LOGO_FULL+'" alt="شعار المدرسة"></div></div>'+
+    '<div class="intro-body">'+
+      '<section class="intro-block"><h2>المقدمة</h2><p>'+escapeHtml(INTRO_TEXT)+'</p></section>'+
+      '<section class="intro-block"><h2>الهدف العام</h2><div class="intro-goal"><p>'+escapeHtml(INTRO_GOAL)+'</p></div></section>'+
+      '<section class="intro-block"><h2>الأهداف التفصيلية</h2><ol class="intro-goals">'+
+        INTRO_OBJECTIVES.map(function(t, i){ return '<li><span class="ig-n tabnum" aria-hidden="true">'+(i+1)+'</span><span>'+escapeHtml(t)+'</span></li>'; }).join("")+
+      '</ol></section>'+
+    '</div>'+
+    '<footer class="intro-foot">'+
+      '<div class="if-person"><span class="if-role">منسقة الأمن والسلامة</span><span class="if-name">'+(coord ? escapeHtml(coord) : "—")+'</span></div>'+
+      '<div class="if-person"><span class="if-role">مديرة المدرسة</span><span class="if-name">'+(principal ? escapeHtml(principal) : "—")+'</span></div>'+
+      '<div class="if-school">'+escapeHtml(INTRO_SCHOOL)+'</div>'+
+    '</footer>'+
+  '</article>';
 }
 function bindHomeEvents(){
   var btn = document.getElementById("exportDataBtn");
@@ -1491,9 +1630,24 @@ function renderTeam7(cfg){
     if(adminMode){
       html += '<div style="padding:10px 14px;"><button class="btn btn-sm" data-add-member="'+t.key+'">+ إضافة عضو/ة</button></div>';
     }
+    html += renderGroupPhoto(cfg, t);
     html += '</div>';
   });
   return html;
+}
+
+// The picture belongs to the group's fixed key, so it never moves to another group. Admin edits; viewers only look.
+function renderGroupPhoto(cfg, team){
+  var list = (state.sections[cfg.id].groupImages || {})[team.key], src = list && list[0];
+  var html = '<div class="group-photo"><div class="gp-label">📷 صورة المجموعة</div>';
+  if(src) html += '<button type="button" class="gp-frame" data-view-group-img="'+team.key+'" aria-label="عرض صورة '+escapeHtml(team.name)+'"><img '+imgAttr(src)+'></button>';
+  else if(!adminMode) html += '<div class="gp-empty">لا توجد صورة لهذه المجموعة</div>';
+  if(adminMode){
+    html += '<div class="gp-actions"><label class="btn btn-sm'+(src ? '' : ' btn-primary')+'">'+(src ? '🔄 استبدال الصورة' : '📷 إضافة صورة للمجموعة')+
+      '<input type="file" accept="image/*" data-group-img="'+team.key+'"></label>'+
+      (src ? '<button type="button" class="btn btn-sm btn-danger" data-rm-group-img="'+team.key+'">إزالة الصورة</button>' : '')+'</div>';
+  }
+  return html+'</div>';
 }
 
 /* ============ EVENTS: SECTION ============ */
@@ -1590,6 +1744,32 @@ function bindSectionEvents(cfg){
       el.addEventListener("click", function(){
         var key = el.getAttribute("data-add-member");
         if(attemptEdit(function(){dataActions.addMember(key);})) renderMain();
+      });
+    });
+    main.querySelectorAll("[data-view-group-img]").forEach(function(el){
+      el.addEventListener("click", function(){
+        var list = (state.sections[7].groupImages || {})[el.getAttribute("data-view-group-img")];
+        if(list && list[0]) openLightbox(list[0]);
+      });
+    });
+    main.querySelectorAll("[data-group-img]").forEach(function(input){
+      input.addEventListener("change", function(){
+        var key = input.getAttribute("data-group-img"), file = input.files && input.files[0];
+        input.value = "";
+        if(!adminMode || !file) return;
+        showToast("جارٍ ضغط الصورة ورفعها…");
+        // Compressed to one JPEG and uploaded to private Storage; the state keeps only the short reference.
+        prepareImage(file).then(function(src){
+          if(attemptEdit(function(){dataActions.groupImage(key, src);})) renderMain();
+        }, function(err){ showToast(err.message, true); });
+      });
+    });
+    main.querySelectorAll("[data-rm-group-img]").forEach(function(el){
+      el.addEventListener("click", function(){
+        var key = el.getAttribute("data-rm-group-img");
+        confirmDialog("إزالة الصورة من هذه المجموعة؟ يبقى الملف محفوظًا في التخزين الخاص ولا يُحذف.").then(function(ok){
+          if(ok && attemptEdit(function(){dataActions.groupImage(key, null, true);})) renderMain();
+        });
       });
     });
   }
