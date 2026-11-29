@@ -621,19 +621,19 @@ var SECTIONS = [
   {key:"summary", label:"ملخص المحتوى", type:"textarea"},
   {key:"images", label:"صورة التعميم", type:"images"}
 ]},
-{id:15, group:"مراسلات وسجلات", icon:"📥", title:"الوارد", kind:"records", dense:true, fields:[
-  {key:"number", label:"الرقم", type:"text"},
-  {key:"date", label:"التاريخ", type:"text"},
-  {key:"from", label:"الجهة", type:"text"},
-  {key:"subject", label:"الموضوع", type:"text"},
-  {key:"action", label:"الإجراء", type:"text"}
+{id:15, group:"مراسلات وسجلات", icon:"🚨", title:"تقارير خطة الإخلاء", kind:"records", dense:true, sectionImages:true, fields:[
+  {key:"number", label:"رقم التقرير", type:"text"},
+  {key:"date", label:"تاريخ التنفيذ", type:"text"},
+  {key:"from", label:"الجهة/الموقع", type:"text"},
+  {key:"subject", label:"عنوان التقرير أو الفرضية", type:"text"},
+  {key:"action", label:"النتائج والتوصيات", type:"text"}
 ]},
-{id:16, group:"مراسلات وسجلات", icon:"📤", title:"الصادر", kind:"records", dense:true, fields:[
-  {key:"number", label:"الرقم", type:"text"},
+{id:16, group:"مراسلات وسجلات", icon:"🎓", title:"الدورات وشهادات الشكر", kind:"records", dense:true, sectionImages:true, fields:[
+  {key:"number", label:"رقم الشهادة", type:"text"},
   {key:"date", label:"التاريخ", type:"text"},
-  {key:"to", label:"الجهة", type:"text"},
-  {key:"subject", label:"الموضوع", type:"text"},
-  {key:"action", label:"الإجراء", type:"text"}
+  {key:"to", label:"الجهة المانحة", type:"text"},
+  {key:"subject", label:"اسم الدورة أو الشهادة", type:"text"},
+  {key:"action", label:"المستفيد/ملاحظات", type:"text"}
 ]},
 {id:17, group:"مراسلات وسجلات", icon:"⚠️", title:"البلاغات", kind:"records", dense:false, fields:[
   {key:"date", label:"التاريخ", type:"text"},
@@ -657,7 +657,7 @@ var SECTIONS = [
   {key:"recommendations", label:"التوصيات", type:"textarea"},
   {key:"images", label:"الشواهد المصورة", type:"images"}
 ]},
-{id:19, group:"أنشطة وملاحظات", icon:"🗒️", title:"الملاحظات", kind:"records", dense:false, fields:[
+{id:19, group:"أنشطة وملاحظات", icon:"🔍", title:"الجولات التفقدية للمبنى المدرسي", kind:"records", dense:false, sectionImages:true, fields:[
   {key:"date", label:"التاريخ", type:"text"},
   {key:"author", label:"الاسم", type:"text"},
   {key:"text", label:"الملاحظة", type:"textarea"}
@@ -859,7 +859,7 @@ function validateState(snapshot){
     var data=snapshot.sections[cfg.id];
     if(!data) throw new Error("قسم مفقود");
     var allowed=cfg.kind==="profile"?["values"]:cfg.kind==="text"?["content","images"]:cfg.kind==="records"?["rows"]:["groups","groupImages"];
-    if(cfg.withImages) allowed.push("images");
+    if(cfg.withImages || cfg.sectionImages) allowed.push("images");
     checkKeys(data,allowed);
     if(cfg.kind==="profile") {checkKeys(data.values,cfg.fields.map(function(f){return f.key;}));cfg.fields.forEach(function(f){validateValue(f,data.values && data.values[f.key]);});}
     if(cfg.kind==="text") {validateValue({key:"content",label:cfg.title,type:"textarea"},data.content);validateValue({type:"images"},data.images);}
@@ -887,6 +887,8 @@ function validateState(snapshot){
       });
     }}
     if(cfg.withImages) validateValue({type:"images"},data.images);
+    // Optional (server migration 19): sections 15, 16 and 19 may keep up to 8 pictures; absent means none.
+    if(cfg.sectionImages && data.images!==undefined) validateValue({type:"images"},data.images);
   });
   return snapshot;
 }
@@ -975,6 +977,25 @@ var dataActions={
     var list=s.sections[id].images;
     if(src!==null) list.push(src);
     else {if(confirmed!==true) throw new Error("الحذف يحتاج تأكيدًا");if(!Number.isInteger(index) || index<0 || index>=list.length) throw new Error("صورة غير موجودة");list.splice(index,1);}
+  });},
+  // Sections 15, 16 and 19: add (no index), replace (index + src) or unlink (src null, confirmed).
+  // Unlinking never deletes the file from private Storage; an emptied list is removed so the section keeps its old shape.
+  sectionImage:function(id,src,index,confirmed){editData(function(s){
+    var cfg=SECTIONS_BY_ID[id];
+    if(!cfg || !cfg.sectionImages) throw new Error("قسم غير صالح");
+    var section=s.sections[id],list=section.images||[];
+    if(index!==undefined && (!Number.isInteger(index) || index<0 || index>=list.length)) throw new Error("صورة غير موجودة");
+    if(src!==null){
+      if(typeof src!=="string" || !src) throw new Error("صورة غير صالحة");
+      if(index===undefined){ if(list.length>=8) throw new Error("الحد الأقصى 8 صور للقسم"); list.push(src); }
+      else list[index]=src;
+      section.images=list;
+      return;
+    }
+    if(confirmed!==true) throw new Error("إزالة الصورة تحتاج تأكيدًا");
+    if(index===undefined) throw new Error("صورة غير موجودة");
+    list.splice(index,1);
+    if(list.length) section.images=list; else delete section.images;
   });}
 };
 function attemptEdit(action){
@@ -1542,6 +1563,35 @@ function renderRecords(cfg){
     html += '<div class="card" style="margin-top:14px;"><div class="field-block"><label>📎 شواهد وصور مرفقة</label>'+
       renderImagesBlock(state.sections[cfg.id].images||[], adminMode, "records")+'</div></div>';
   }
+  if(cfg.sectionImages) html += renderSectionImages(cfg);
+  return html;
+}
+
+// Pictures of sections 15, 16 and 19. Admin: add, replace, unlink. Viewer: view only, no control or input.
+function renderSectionImages(cfg){
+  var images = state.sections[cfg.id].images || [];
+  var html = '<div class="card section-images" style="margin-top:14px;"><div class="field-block"><label>🖼️ صور القسم</label>'+
+    (adminMode?'<div class="field-view empty" data-images-only-note>يمكن إضافة الصور وحفظها وحدها دون تعبئة أي خانة أو إضافة سجل.</div>':"");
+  if(images.length){
+    html += '<div class="rc-images">'+images.map(function(src,i){
+      return '<div class="thumb"><img '+imgAttr(src)+' data-view-sec-img="'+i+'">'+
+        (adminMode?'<button type="button" class="rm" data-rm-sec-img="'+i+'" title="إزالة الصورة">×</button>':'')+'</div>';
+    }).join("")+'</div>';
+  } else {
+    html += '<div class="field-view empty">لا توجد صور لهذا القسم</div>';
+  }
+  if(adminMode){
+    if(images.length){
+      html += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">';
+      images.forEach(function(src,i){
+        html += '<label class="btn btn-sm" style="cursor:pointer;">🔁 استبدال الصورة '+(i+1)+'<input type="file" accept="image/*" data-replace-sec-img="'+i+'" hidden></label>';
+      });
+      html += '</div>';
+    }
+    if(images.length<8) html += '<label class="upload-zone" style="display:block; margin-top:8px; cursor:pointer;">📎 إضافة صور (حتى 8)<input type="file" accept="image/*" multiple data-add-sec-img="1"></label>';
+    else html += '<div class="field-view empty">بلغ القسم الحد الأقصى (8 صور)</div>';
+  }
+  html += '</div></div>';
   return html;
 }
 
@@ -1717,6 +1767,7 @@ function bindSectionEvents(cfg){
     main.querySelectorAll("[data-view-img]").forEach(function(el){
       el.addEventListener("click", function(){ openLightbox(el.src); });
     });
+    if(cfg.sectionImages) bindSectionImages(main, cfg);
     if(cfg.withImages){
       bindImageUpload(main, function(dataUrl){
         if(attemptEdit(function(){dataActions.image(cfg.id,dataUrl);})) renderMain();
@@ -1779,6 +1830,48 @@ function bindSectionEvents(cfg){
   }
 }
 
+function bindSectionImages(scope, cfg){
+  scope.querySelectorAll("[data-view-sec-img]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var src = (state.sections[cfg.id].images || [])[+el.getAttribute("data-view-sec-img")];
+      if(src) openLightbox(el.src);
+    });
+  });
+  if(!adminMode) return;
+  var add = scope.querySelector("[data-add-sec-img]");
+  if(add) add.addEventListener("change", function(){
+    var files = Array.prototype.slice.call(add.files || []), room = Math.max(8 - (state.sections[cfg.id].images || []).length, 0);
+    add.value = "";
+    if(!adminMode || !files.length) return;
+    showToast(files.length>room ? "يُضاف أول "+room+" صور فقط (الحد 8 للقسم)" : "جارٍ ضغط الصور ورفعها…", files.length>room);
+    // Each picture is compressed to one JPEG and uploaded to private Storage; the state keeps only the reference.
+    Promise.all(files.slice(0,room).map(function(f){ return prepareImage(f).catch(function(err){showToast(err.message,true);return null;}); })).then(function(list){
+      var changed = false;
+      list.filter(Boolean).forEach(function(src){ if(attemptEdit(function(){dataActions.sectionImage(cfg.id,src);})) changed = true; });
+      if(changed) renderMain();
+    });
+  });
+  scope.querySelectorAll("[data-replace-sec-img]").forEach(function(input){
+    input.addEventListener("change", function(){
+      var index = +input.getAttribute("data-replace-sec-img"), file = input.files && input.files[0];
+      input.value = "";
+      if(!adminMode || !file) return;
+      showToast("جارٍ ضغط الصورة ورفعها…");
+      prepareImage(file).then(function(src){
+        if(attemptEdit(function(){dataActions.sectionImage(cfg.id,src,index);})) renderMain();
+      }, function(err){ showToast(err.message, true); });
+    });
+  });
+  scope.querySelectorAll("[data-rm-sec-img]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var index = +el.getAttribute("data-rm-sec-img");
+      confirmDialog("إزالة هذه الصورة من القسم؟ يبقى الملف محفوظًا في التخزين الخاص ولا يُحذف.").then(function(ok){
+        if(ok && attemptEdit(function(){dataActions.sectionImage(cfg.id,null,index,true);})) renderMain();
+      });
+    });
+  });
+}
+
 function bindImageUpload(scope, onOne){
   var input = scope.querySelector("[data-upload-img]");
   if(!input) return;
@@ -1820,7 +1913,7 @@ function openRecordModal(cfg, existing){
   root.innerHTML = '<div class="overlay" data-close-overlay>'+
     '<div class="modal" role="dialog" aria-modal="true">'+
     '<div class="modal-head"><h3>'+(isEdit?"تعديل سجل":"إضافة سجل جديد")+'</h3><button class="iconbtn" data-close-modal>✕</button></div>'+
-    '<div class="modal-body">'+fieldsHtml+'</div>'+
+    '<div class="modal-body">'+(cfg.sectionImages?'<div class="section-intro" data-optional-note>جميع الخانات اختيارية، ومنها التاريخ. يكفي تعبئة خانة واحدة لحفظ السجل. لحفظ الصور وحدها دون أي خانة استخدمي «صور القسم» في صفحة القسم.</div>':"")+fieldsHtml+'</div>'+
     '<div class="modal-foot"><button class="btn" data-close-modal>إلغاء</button><button class="btn btn-primary" data-save-modal>حفظ</button></div>'+
     '</div></div>';
 
